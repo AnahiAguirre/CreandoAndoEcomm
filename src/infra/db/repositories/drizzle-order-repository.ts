@@ -31,6 +31,8 @@ function toOrder(row: OrderRow & { items: ItemRow[] }): Order {
     shippingCents: row.shippingCents,
     discountCents: row.discountCents,
     couponCode: row.couponCode,
+    paymentMethod: row.paymentMethod,
+    transferDiscountCents: row.transferDiscountCents,
     totalCents: row.totalCents,
     shipping: row.shipping,
     mpPaymentId: row.mpPaymentId,
@@ -56,6 +58,8 @@ export class DrizzleOrderRepository implements OrderRepository {
           shippingCents: input.shippingCents,
           discountCents: input.discountCents,
           couponCode: input.couponCode,
+          paymentMethod: input.paymentMethod,
+          transferDiscountCents: input.transferDiscountCents,
           totalCents: input.totalCents,
           shipping: input.shipping,
         })

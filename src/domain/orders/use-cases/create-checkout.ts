@@ -25,6 +25,7 @@ import {
   shippingInputSchema,
 } from '../order';
 import { parcelFor } from '../parcel';
+import type { PaymentMethod } from '../payment';
 import { PICKUP_LABEL } from '../pickup';
 import type { Agency, OrderRepository, Parcel, PaymentGateway, ShippingQuote, ShippingQuoter } from '../ports';
 
@@ -125,6 +126,7 @@ export class CreateCheckout {
     lines: CartLine[],
     shippingInput: unknown,
     couponCode?: string | null,
+    paymentMethod: PaymentMethod = 'mercadopago',
   ): Promise<{ orderId: string; redirectUrl: string }> {
     const found = await this.products.findActiveByIds(lines.map((l) => l.productId));
     const summary = reconcileCart(lines, found);
@@ -148,7 +150,7 @@ export class CreateCheckout {
     }
 
     const coupon = couponCode ? await this.priceCoupon(buyer, couponCode, summary.subtotalCents) : null;
-    const totals = computeOrderTotals(lines, found, shippingCents, coupon?.discountCents ?? 0);
+    const totals = computeOrderTotals(lines, found, shippingCents, coupon?.discountCents ?? 0, paymentMethod);
     const order = await this.orders.create({
       userId: buyer.userId,
       email: normalizeEmail(buyer.email),
@@ -157,9 +159,14 @@ export class CreateCheckout {
       shippingCents: totals.shippingCents,
       discountCents: totals.discountCents,
       couponCode: coupon?.code ?? null,
+      paymentMethod,
+      transferDiscountCents: totals.transferDiscountCents,
       totalCents: totals.totalCents,
       shipping,
     });
+
+    // A transfer is arranged by WhatsApp: no gateway, the order page tells the buyer what to do.
+    if (paymentMethod === 'transferencia') return { orderId: order.id, redirectUrl: `/pedido/${order.id}` };
 
     const { redirectUrl } = await this.gateway.createCheckout(order);
     return { orderId: order.id, redirectUrl };

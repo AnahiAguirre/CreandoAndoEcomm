@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { PRINTABLES_VISIBLE } from '@/lib/features';
+
 import { Badge } from '@/components/ui/badge';
 import type { Order, OrderStatus } from '@/domain/orders/order';
 import { PICKUP_LABEL } from '@/domain/orders/pickup';
@@ -50,11 +52,16 @@ export default async function MyOrdersPage() {
     <section className="mx-auto max-w-3xl px-4 py-12 md:py-20">
       <h1 className="text-3xl font-bold md:text-4xl">Mis pedidos</h1>
       <p className="mt-2 text-tinta-medio">
-        Todo lo que compraste con <strong>{user.email}</strong>. Tus imprimibles están en{' '}
-        <Link href="/mis-descargas" className="underline">
-          Mis descargas
-        </Link>
-        .
+        Todo lo que compraste con <strong>{user.email}</strong>.
+        {PRINTABLES_VISIBLE && (
+          <>
+            {' '}Tus imprimibles están en{' '}
+            <Link href="/mis-descargas" className="underline">
+              Mis descargas
+            </Link>
+            .
+          </>
+        )}
       </p>
 
       {orders.length === 0 ? (

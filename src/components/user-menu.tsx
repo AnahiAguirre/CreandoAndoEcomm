@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+
+import { PRINTABLES_VISIBLE } from '@/lib/features';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { SignOutButton } from './sign-out-button';
@@ -78,9 +80,11 @@ export function UserMenu({ email, isAdmin }: Props) {
             <Link href="/mis-pedidos" className={item} onClick={close}>
               Mis pedidos
             </Link>
-            <Link href="/mis-descargas" className={item} onClick={close}>
-              Mis descargas
-            </Link>
+            {PRINTABLES_VISIBLE && (
+              <Link href="/mis-descargas" className={item} onClick={close}>
+                Mis descargas
+              </Link>
+            )}
             {isAdmin && (
               <Link href="/admin" className={item} onClick={close}>
                 Administración

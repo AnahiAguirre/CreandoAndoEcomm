@@ -1,7 +1,9 @@
 import { coverImage, type Product } from '@/domain/catalog/product';
 import { toCartProduct } from '@/components/product-card';
-import { fromPriceOfKind, heroProduct, heroToys, homeShowcase } from '@/domain/catalog/storefront';
+import { fromPrice, fromPriceOfKind, heroProduct, heroToys, homeShowcase } from '@/domain/catalog/storefront';
+import { CATEGORY_SLUGS } from '@/components/nav-links';
 import { container } from '@/lib/container';
+import { PRINTABLES_VISIBLE } from '@/lib/features';
 
 import { BenefitsRow } from './_components/benefits-row';
 import { CategoryShop } from './_components/category-shop';
@@ -43,10 +45,17 @@ export default async function HomePage() {
     container.catalog.storefrontCategories.execute(),
   ]);
   const categoryName = (p: Product) => categories.find((c) => c.id === p.categoryId)?.name;
+  const booksCategory = categories.find((c) => c.slug === CATEGORY_SLUGS.libros);
   const prices = {
     juguetes: fromPriceOfKind(products, 'physical'),
-    imprimibles: fromPriceOfKind(products, 'digital'),
+    // A null price hides the printables card (see CategoryShop).
+    imprimibles: PRINTABLES_VISIBLE ? fromPriceOfKind(products, 'digital') : null,
+    libros: fromPrice(products, booksCategory?.id),
   };
+  // The books card shows a real book: the Dino one if it's there, else any book with a photo.
+  const books = products.filter((p) => booksCategory && p.categoryId === booksCategory.id);
+  const coverBook = books.find((p) => p.slug.includes('dino') && coverImage(p)) ?? books.find((p) => coverImage(p));
+  const booksImageUrl = coverBook ? imageOf(coverBook) : null;
   const toys = heroToys(products);
   // Without a toy in stock there is nothing to rotate: a still hero that sells the catalog instead.
   const hero = toys.length === 0 ? heroProduct(products) : undefined;
@@ -69,9 +78,9 @@ export default async function HomePage() {
       )}
       {/* What a buyer wants to know before paying, right under the first screen. */}
       <BenefitsRow />
-      <CategoryShop prices={prices} />
+      <CategoryShop prices={prices} booksImageUrl={booksImageUrl} />
       <ProductShowcase products={homeShowcase(products).map((p) => ({ product: p, imageUrl: imageOf(p), categoryName: categoryName(p) }))} />
-      <PrintablesFan fromPriceCents={prices.imprimibles} />
+      {PRINTABLES_VISIBLE && <PrintablesFan fromPriceCents={prices.imprimibles} />}
       <ClosingAbout />
       {/* The doubts before paying (once a three-step band) close the page as questions. */}
       <FamilyQuestions />

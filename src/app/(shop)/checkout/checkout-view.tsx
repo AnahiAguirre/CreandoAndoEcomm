@@ -16,6 +16,7 @@ import { formatPrice } from '@/lib/format';
 import { FREE_SHIPPING_FROM } from '@/lib/shipping-copy';
 
 import type { AppliedCoupon } from '@/domain/coupons/coupon';
+import { type PaymentMethod, TRANSFER_DISCOUNT_PERCENT, transferDiscount } from '@/domain/orders/payment';
 
 import { applyCoupon, previewCheckout, quoteShipping, startCheckout } from './actions';
 
@@ -59,6 +60,7 @@ export function CheckoutView({ carrierQuotes }: { carrierQuotes: boolean }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [quoted, setQuoted] = useState<Quoted | null>(null);
   const [busy, setBusy] = useState<'quote' | 'pay' | 'coupon' | null>(null);
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('mercadopago');
   const [couponText, setCouponText] = useState('');
   /** The accepted coupon and the cart it was priced for: if the cart changes, it is asked again. */
   const [coupon, setCoupon] = useState<{ forLines: string; applied: AppliedCoupon } | null>(null);
@@ -125,7 +127,9 @@ export function CheckoutView({ carrierQuotes }: { carrierQuotes: boolean }) {
   const shippingCents = hasPhysical && needsQuote ? (quote?.quote.priceCents ?? 0) : 0;
   const applied = coupon?.forLines === linesKey ? coupon.applied : null;
   const discountCents = applied?.discountCents ?? 0;
-  const total = preview.subtotalCents - discountCents + shippingCents;
+  // Same arithmetic as the server (computeOrderTotals): the transfer discount comes after the coupon.
+  const transferOffCents = payMethod === 'transferencia' ? transferDiscount(preview.subtotalCents - discountCents) : 0;
+  const total = preview.subtotalCents - discountCents - transferOffCents + shippingCents;
   const canPay =
     busy === null &&
     (!hasPhysical || !needsQuote || (quote !== null && (method === 'domicilio' || form.agencyId !== '')));
@@ -192,6 +196,7 @@ export function CheckoutView({ carrierQuotes }: { carrierQuotes: boolean }) {
               agencyId: method === 'sucursal' ? form.agencyId : undefined,
             },
       couponCode: applied?.code,
+      paymentMethod: payMethod,
     });
     if (!result.ok) {
       setBusy(null);
@@ -346,6 +351,12 @@ export function CheckoutView({ carrierQuotes }: { carrierQuotes: boolean }) {
               <dd className="font-semibold">− {formatPrice(applied.discountCents)}</dd>
             </div>
           )}
+          {transferOffCents > 0 && (
+            <div className="flex justify-between text-verde">
+              <dt>Transferencia ({TRANSFER_DISCOUNT_PERCENT}% off)</dt>
+              <dd className="font-semibold">− {formatPrice(transferOffCents)}</dd>
+            </div>
+          )}
           {hasPhysical && (
             <div className="flex justify-between">
               <dt className="text-tinta-medio">Envío</dt>
@@ -414,6 +425,37 @@ export function CheckoutView({ carrierQuotes }: { carrierQuotes: boolean }) {
           )}
         </div>
 
+        <fieldset className="mt-4 border-t border-borde-suave pt-4">
+          <legend className="float-left mb-2 text-sm font-medium">¿Cómo pagás?</legend>
+          <div className="clear-left flex flex-col gap-2">
+            {(
+              [
+                ['mercadopago', 'Mercado Pago', 'Tarjeta, débito o dinero en cuenta'],
+                ['transferencia', `Transferencia · ${TRANSFER_DISCOUNT_PERCENT}% off`, 'Te pasamos los datos por WhatsApp'],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <label
+                key={value}
+                className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-sm ${
+                  payMethod === value ? 'border-azul bg-azul/5' : 'border-borde-suave'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payMethod"
+                  className="mt-1"
+                  checked={payMethod === value}
+                  onChange={() => setPayMethod(value)}
+                />
+                <span>
+                  <span className="block font-medium">{label}</span>
+                  <span className="block text-xs text-tinta-medio">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <p className="mt-4 flex justify-between border-t border-borde-suave pt-4 text-lg font-bold">
           <span>Total</span>
           <span>{formatPrice(total)}</span>
@@ -430,10 +472,18 @@ export function CheckoutView({ carrierQuotes }: { carrierQuotes: boolean }) {
           disabled={!canPay}
           className="mt-6 h-12 w-full rounded-full bg-azul px-7 font-medium text-white transition-colors hover:bg-azul-dark disabled:pointer-events-none disabled:opacity-40"
         >
-          {busy === 'pay' ? 'Llevándote a Mercado Pago…' : 'Pagar con Mercado Pago'}
+          {payMethod === 'transferencia'
+            ? busy === 'pay'
+              ? 'Confirmando tu pedido…'
+              : 'Confirmar pedido'
+            : busy === 'pay'
+              ? 'Llevándote a Mercado Pago…'
+              : 'Pagar con Mercado Pago'}
         </button>
         <p className="mt-3 text-center text-xs text-tinta-medio">
-          Pagás en el sitio de Mercado Pago. Nosotros nunca vemos los datos de tu tarjeta.
+          {payMethod === 'transferencia'
+            ? 'Al confirmar te mostramos cómo escribirnos por WhatsApp para pasarte los datos de la cuenta.'
+            : 'Pagás en el sitio de Mercado Pago. Nosotros nunca vemos los datos de tu tarjeta.'}
         </p>
       </aside>
     </form>

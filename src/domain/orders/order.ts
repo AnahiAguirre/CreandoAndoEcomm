@@ -5,6 +5,8 @@ import { isDigital, type ProductKind } from '@/domain/catalog/product';
 import { DomainError } from '@/domain/shared/errors';
 import type { Cents } from '@/domain/shared/money';
 
+import { type PaymentMethod, transferDiscount } from './payment';
+
 export const ORDER_STATUSES = ['pending', 'paid', 'rejected', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
@@ -108,7 +110,10 @@ export interface Order {
   discountCents: Cents;
   /** The coupon used. Kept even if the coupon is later deleted. */
   couponCode: string | null;
-  /** subtotal − discount + shipping. */
+  paymentMethod: PaymentMethod;
+  /** Off the products (after the coupon) for paying by transfer. 0 with Mercado Pago. */
+  transferDiscountCents: Cents;
+  /** subtotal − discount − transfer discount + shipping. */
   totalCents: Cents;
   shipping: ShippingDetails | null;
   mpPaymentId: string | null;
@@ -144,6 +149,7 @@ export interface OrderTotals {
   subtotalCents: Cents;
   shippingCents: Cents;
   discountCents: Cents;
+  transferDiscountCents: Cents;
   totalCents: Cents;
   hasPhysical: boolean;
 }
@@ -159,6 +165,7 @@ export function computeOrderTotals(
   products: CartProduct[],
   shippingCents: Cents,
   discountCents: Cents = 0,
+  paymentMethod: PaymentMethod = 'mercadopago',
 ): OrderTotals {
   const summary = reconcileCart(lines, products);
   if (summary.adjustments.length > 0) throw new CartChangedError(summary.adjustments);
@@ -176,13 +183,16 @@ export function computeOrderTotals(
 
   // A discount only ever comes off the products, never below zero.
   const discount = Math.min(Math.max(0, discountCents), summary.subtotalCents);
+  // Paying by transfer takes a further percentage off what the products cost after the coupon.
+  const transfer = paymentMethod === 'transferencia' ? transferDiscount(summary.subtotalCents - discount) : 0;
 
   return {
     items,
     subtotalCents: summary.subtotalCents,
     shippingCents: shipping,
     discountCents: discount,
-    totalCents: summary.subtotalCents - discount + shipping,
+    transferDiscountCents: transfer,
+    totalCents: summary.subtotalCents - discount - transfer + shipping,
     hasPhysical,
   };
 }

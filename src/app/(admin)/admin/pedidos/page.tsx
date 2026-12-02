@@ -7,7 +7,7 @@ import { PICKUP_LABEL } from '@/domain/orders/pickup';
 import { container } from '@/lib/container';
 import { formatPrice } from '@/lib/format';
 
-import { retryShipment } from './actions';
+import { markTransferPaid, retryShipment } from './actions';
 
 export const metadata: Metadata = { title: 'Pedidos' };
 export const dynamic = 'force-dynamic';
@@ -45,6 +45,7 @@ export default async function AdminOrdersPage() {
               <li key={order.id} className="rounded-xl border border-black/10 bg-white p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge tone={status.tone}>{status.label}</Badge>
+                  {order.paymentMethod === 'transferencia' && <Badge tone="info">Transferencia</Badge>}
                   {order.needsStockReview && <Badge tone="warning">Revisar stock</Badge>}
                   <span className="text-neutral-500">{dateFormat.format(order.createdAt)}</span>
                   <span className="font-medium">{order.email}</span>
@@ -65,6 +66,25 @@ export default async function AdminOrdersPage() {
                   <p className="mt-1 text-green-700">
                     Cupón {order.couponCode}: − {formatPrice(order.discountCents)}
                   </p>
+                )}
+                {order.transferDiscountCents > 0 && (
+                  <p className="mt-1 text-green-700">
+                    Descuento por transferencia: − {formatPrice(order.transferDiscountCents)}
+                  </p>
+                )}
+                {order.paymentMethod === 'transferencia' && order.status === 'pending' && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-sky-50 p-3">
+                    <p className="text-sky-900">
+                      Esperando la transferencia de <strong>{formatPrice(order.totalCents)}</strong> (pedido{' '}
+                      {order.id.slice(0, 8).toUpperCase()}). Cuando llegue, marcalo como pagado: se descuenta el stock y
+                      se prepara el envío.
+                    </p>
+                    <form action={markTransferPaid.bind(null, order.id)}>
+                      <Button type="submit" size="sm">
+                        Marcar como pagado
+                      </Button>
+                    </form>
+                  </div>
                 )}
 
                 {order.shipping && (

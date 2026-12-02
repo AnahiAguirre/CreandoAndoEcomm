@@ -1,4 +1,18 @@
+import { DomainError } from '@/domain/shared/errors';
+
 import type { Order } from '../order';
+
+export class TransferNotFoundError extends DomainError {
+  constructor() {
+    super('Ese pedido ya no existe.', 'ORDER_NOT_FOUND');
+  }
+}
+
+export class NotATransferError extends DomainError {
+  constructor() {
+    super('Ese pedido se paga con Mercado Pago: se confirma solo cuando Mercado Pago avisa.', 'NOT_A_TRANSFER');
+  }
+}
 import type { GatewayPayment, OrderRepository, PaymentGateway } from '../ports';
 import type { OrderShipper } from './ship-order';
 
@@ -41,6 +55,20 @@ export class ConfirmPayment {
     if (payment) return this.apply(payment);
     const order = await this.orders.findById(orderId);
     return order ? { kind: 'pending', order } : { kind: 'ignored' };
+  }
+
+  /**
+   * The admin confirms a bank transfer arrived ("Marcar como pagado"). Same effects as an
+   * approved Mercado Pago payment: stock, coupon use, PDFs and shipment. Idempotent too.
+   */
+  async markTransferPaid(orderId: string): Promise<Order> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new TransferNotFoundError();
+    if (order.paymentMethod !== 'transferencia') throw new NotATransferError();
+    const { order: paid } = await this.orders.markPaid(order.id, `transferencia-${order.id}`);
+    await this.deliverDigitals(paid);
+    await this.shipPhysicals(paid);
+    return paid;
   }
 
   private async apply(payment: GatewayPayment): Promise<ConfirmOutcome> {

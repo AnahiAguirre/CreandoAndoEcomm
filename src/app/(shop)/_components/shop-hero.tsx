@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { AddToCartButton } from '@/components/cart/add-to-cart-button';
 import { CATALOG_LINKS } from '@/components/nav-links';
+import { PRINTABLES_VISIBLE } from '@/lib/features';
 import { toCartProduct } from '@/components/product-card';
 import type { Product } from '@/domain/catalog/product';
 import { formatPrice } from '@/lib/format';
@@ -37,7 +38,7 @@ export function ShopHero({ product, imageUrl }: Props) {
       <div className="relative mx-auto grid max-w-[75rem] items-center gap-10 px-4 py-12 md:grid-cols-[1.1fr_1fr] md:py-20">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-tinta-soft md:text-sm">
-            Juguetes de madera · Imprimibles en PDF
+            {PRINTABLES_VISIBLE ? 'Juguetes de madera · Imprimibles en PDF' : 'Juguetes de madera'}
           </p>
           <h1 className="mt-3 text-balance font-display text-4xl font-extrabold leading-[1.05] tracking-[-0.03em] md:text-6xl">
             Juguetes para jugar sin pantallas.
@@ -49,9 +50,11 @@ export function ShopHero({ product, imageUrl }: Props) {
             <Link href={CATALOG_LINKS.todo} className={pillButton}>
               Comprar ahora <span aria-hidden="true">&nbsp;›</span>
             </Link>
-            <Link href={CATALOG_LINKS.imprimibles} className={ghostButton}>
-              Ver imprimibles
-            </Link>
+            {PRINTABLES_VISIBLE && (
+              <Link href={CATALOG_LINKS.imprimibles} className={ghostButton}>
+                Ver imprimibles
+              </Link>
+            )}
           </div>
         </div>
 

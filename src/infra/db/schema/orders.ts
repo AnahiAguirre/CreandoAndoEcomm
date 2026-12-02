@@ -2,11 +2,13 @@ import { relations } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { ORDER_STATUSES, type ShippingDetails } from '@/domain/orders/order';
+import { PAYMENT_METHODS } from '@/domain/orders/payment';
 
 import { users } from './auth';
 import { productKind, products } from './products';
 
 export const orderStatus = pgEnum('order_status', ORDER_STATUSES);
+export const paymentMethod = pgEnum('payment_method', PAYMENT_METHODS);
 
 export const orders = pgTable(
   'orders',
@@ -21,6 +23,9 @@ export const orders = pgTable(
     // Coupon: a copy of its code (no FK: deleting a coupon must not touch past sales).
     discountCents: integer('discount_cents').notNull().default(0),
     couponCode: text('coupon_code'),
+    // How it's paid. A transfer is confirmed by the admin, not by Mercado Pago.
+    paymentMethod: paymentMethod('payment_method').notNull().default('mercadopago'),
+    transferDiscountCents: integer('transfer_discount_cents').notNull().default(0),
     totalCents: integer('total_cents').notNull(),
     // Null for digital-only orders.
     shipping: jsonb('shipping').$type<ShippingDetails>(),

@@ -37,6 +37,14 @@ export function maxQuantity(product: Pick<Product, 'kind' | 'stock'>): number {
   return isDigital(product) ? 1 : Math.max(0, product.stock);
 }
 
+/**
+ * What a buyer reads when they ask for more than there is. The shop doesn't show stock
+ * counts up front: this only comes up when they try to go past it.
+ */
+export function stockLimitMessage(available: number): string {
+  return `Solo hay ${available} ${available === 1 ? 'unidad' : 'unidades'} en stock.`;
+}
+
 function clamp(quantity: number, product: Pick<Product, 'kind' | 'stock'>): number {
   return Math.min(Math.max(0, Math.trunc(quantity)), maxQuantity(product));
 }

@@ -13,6 +13,7 @@ import { SectionHeading, homeContainer, sectionSpacing } from './section-heading
 export interface KindPrices {
   juguetes: Cents | null;
   imprimibles: Cents | null;
+  libros: Cents | null;
 }
 
 interface Card {
@@ -57,6 +58,16 @@ const CARDS: Card[] = [
       </span>
     ),
   },
+  {
+    key: 'libros',
+    title: 'Libros',
+    detail: 'Cuentos para leer juntos, con texturas y sorpresas para tocar. Ideales para primeros lectores.',
+    cta: 'Ver libros',
+    // White, like the book photo's own background, so the cover doesn't sit in a visible box.
+    bg: 'bg-white',
+    // The photo is a real book from the catalog: it is passed in (see CategoryShop).
+    art: null,
+  },
 ];
 
 /**
@@ -64,7 +75,7 @@ const CARDS: Card[] = [
  * With only one kind for sale it becomes one wide shelf (picture beside the words)
  * instead of a lonely half-empty card.
  */
-export function CategoryShop({ prices }: { prices: KindPrices }) {
+export function CategoryShop({ prices, booksImageUrl }: { prices: KindPrices; booksImageUrl: string | null }) {
   // A card with nothing to buy behind it would send people to an empty list.
   const cards = CARDS.filter((c) => prices[c.key] !== null);
   if (cards.length === 0) return null;
@@ -84,13 +95,31 @@ export function CategoryShop({ prices }: { prices: KindPrices }) {
                   single ? 'md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]' : ''
                 }`}
               >
-                <span className={`relative block ${single ? 'aspect-[4/3] md:aspect-auto md:min-h-[360px]' : 'aspect-[4/3]'} ${c.bg}`}>
-                  {c.art}
+                {/* On a laptop the picture's height follows the screen, so a whole card (picture,
+                    words and price) fits in one view instead of running past the bottom. */}
+                <span
+                  className={`relative block ${
+                    single ? 'aspect-[4/3] md:aspect-auto md:min-h-[360px]' : 'aspect-[4/3] md:aspect-auto md:h-[clamp(200px,34svh,340px)]'
+                  } ${c.bg}`}
+                >
+                  {c.key === 'libros' ? (
+                    booksImageUrl && (
+                      <Image
+                        src={booksImageUrl}
+                        alt=""
+                        fill
+                        sizes="(min-width: 768px) 50vw, 90vw"
+                        className="object-contain p-6 transition-transform duration-500 group-hover:scale-105"
+                      />
+                    )
+                  ) : (
+                    c.art
+                  )}
                 </span>
-                <span className={`flex flex-1 flex-col gap-2 p-5 md:p-8 ${single ? 'md:justify-center' : ''}`}>
-                  <span className="font-display text-[28px] font-extrabold leading-tight md:text-4xl">{c.title}</span>
-                  <span className="max-w-[40ch] text-pretty text-tinta-medio md:text-lg">{c.detail}</span>
-                  <span className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <span className={`flex flex-1 flex-col gap-2 p-5 md:p-6 ${single ? 'md:justify-center' : ''}`}>
+                  <span className="font-display text-[28px] font-extrabold leading-tight md:text-[32px]">{c.title}</span>
+                  <span className="max-w-[40ch] text-pretty text-tinta-medio">{c.detail}</span>
+                  <span className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <span className="text-tinta-medio">
                       desde <strong className="font-display text-xl font-extrabold text-tinta">{formatPrice(prices[c.key]!)}</strong>
                     </span>

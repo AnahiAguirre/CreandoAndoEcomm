@@ -1,3 +1,5 @@
+import { PRINTABLES_VISIBLE } from '@/lib/features';
+
 /**
  * The categories' slugs in the admin. If one is renamed there, change it here and
  * every link and every "desde $X" on the site follows.
@@ -6,6 +8,7 @@ export const CATEGORY_SLUGS = {
   rompecabezas: 'rompecabezas',
   pistas: 'pistas-de-madera',
   imprimibles: 'imprimibles',
+  libros: 'libros',
 } as const;
 
 /** Where each category's products live. */
@@ -16,6 +19,7 @@ export const CATALOG_LINKS = {
   rompecabezas: `/catalogo?categoria=${CATEGORY_SLUGS.rompecabezas}`,
   pistas: `/catalogo?categoria=${CATEGORY_SLUGS.pistas}`,
   imprimibles: `/catalogo?categoria=${CATEGORY_SLUGS.imprimibles}`,
+  libros: `/catalogo?categoria=${CATEGORY_SLUGS.libros}`,
 } as const;
 
 export interface NavLink {
@@ -26,7 +30,8 @@ export interface NavLink {
 /** The header menu: each category goes straight to its products, then the info a buyer asks before paying. */
 export const NAV_LINKS: readonly NavLink[] = [
   { href: CATALOG_LINKS.juguetes, label: 'Juguetes' },
-  { href: CATALOG_LINKS.imprimibles, label: 'Imprimibles' },
+  // Printables are paused (see lib/features): books take their place in the menu.
+  PRINTABLES_VISIBLE ? { href: CATALOG_LINKS.imprimibles, label: 'Imprimibles' } : { href: CATALOG_LINKS.libros, label: 'Libros' },
   { href: CATALOG_LINKS.todo, label: 'Ver todo' },
   { href: '/envios', label: 'Envíos y retiro' },
   { href: '/quienes-somos', label: 'Quiénes somos' },

@@ -8,7 +8,7 @@ import { useCart } from '@/components/cart/cart-provider';
 import { getSnapshot } from '@/components/cart/cart-store';
 import type { CartProductPublic } from '@/components/cart/types';
 import { useHydrated } from '@/components/cart/use-hydrated';
-import { linesOf, maxQuantity, reconcileCart } from '@/domain/cart/cart';
+import { linesOf, maxQuantity, reconcileCart, stockLimitMessage } from '@/domain/cart/cart';
 import { isDigital } from '@/domain/catalog/product';
 import { FREE_SHIPPING_MIN_CENTS, missingForFreeShipping } from '@/domain/orders/free-shipping';
 import { formatPrice } from '@/lib/format';
@@ -25,6 +25,8 @@ export function CartView({ checkoutEnabled }: { checkoutEnabled: boolean }) {
   const [loaded, setLoaded] = useState<{ key: string; products: CartProductPublic[] } | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
+  /** The product whose "+" was tapped past its stock: it shows how many there are. */
+  const [atLimit, setAtLimit] = useState<string | null>(null);
 
   // Which products the saved cart refers to; reload only when that set changes.
   const idsKey = [...new Set(lines.map((l) => l.productId))].sort().join(',');
@@ -143,11 +145,17 @@ export function CartView({ checkoutEnabled }: { checkoutEnabled: boolean }) {
                         <span className="min-w-6 text-center font-semibold" aria-live="polite">
                           {quantity}
                         </span>
+                        {/* Not disabled at the limit: a dead "+" gives no reason; one more tap explains it. */}
                         <button
                           type="button"
                           className={stepper}
-                          disabled={quantity >= maxQuantity(product)}
-                          onClick={() => setQuantity(product, quantity + 1)}
+                          onClick={() => {
+                            if (quantity >= maxQuantity(product)) {
+                              setAtLimit(product.id);
+                              return;
+                            }
+                            setQuantity(product, quantity + 1);
+                          }}
                           aria-label={`Una unidad más de ${product.name}`}
                         >
                           +
@@ -162,6 +170,11 @@ export function CartView({ checkoutEnabled }: { checkoutEnabled: boolean }) {
                       Quitar
                     </button>
                   </div>
+                  {atLimit === product.id && quantity >= maxQuantity(product) && (
+                    <p role="status" className="text-sm font-medium text-rojo">
+                      {stockLimitMessage(maxQuantity(product))}
+                    </p>
+                  )}
                 </div>
               </li>
             );

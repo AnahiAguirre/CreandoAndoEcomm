@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { TrainTrack } from '@/components/train-track';
 import { WHATSAPP_DISPLAY, whatsappLink } from '@/lib/contact';
+import { PRINTABLES_VISIBLE } from '@/lib/features';
 
 const LINKS = [
   { href: '/catalogo', label: 'Catálogo' },
@@ -20,7 +21,7 @@ export function SiteFooter() {
 
       <div className="border-t border-tinta/10">
         <div className="mx-auto flex max-w-[75rem] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pb-24 pt-8 text-sm text-tinta-soft md:py-8 md:pr-24">
-          <span>© {new Date().getFullYear()} CreandoAndo · Juguetes de madera e imprimibles</span>
+          <span>© {new Date().getFullYear()} CreandoAndo · {PRINTABLES_VISIBLE ? 'Juguetes de madera e imprimibles' : 'Juguetes y libros'}</span>
           <nav aria-label="Pie de página" className="flex flex-wrap gap-x-5 gap-y-2">
             {LINKS.map((l) => (
               <Link key={l.href} href={l.href} className={footerLink}>

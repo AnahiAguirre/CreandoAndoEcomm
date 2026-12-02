@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { CartLine } from '@/domain/cart/cart';
 import type { AppliedCoupon } from '@/domain/coupons/coupon';
+import { paymentMethodSchema } from '@/domain/orders/payment';
 import { CARRIER_METHODS, CartChangedError, postalCodeSchema, provinceCodeSchema } from '@/domain/orders/order';
 import type { Agency, ShippingQuote } from '@/domain/orders/ports';
 import { DomainError } from '@/domain/shared/errors';
@@ -88,19 +89,24 @@ const startSchema = z.object({
   // Shape and rules are checked by the domain (shippingInputSchema); absent for digital-only carts.
   shipping: z.unknown().optional(),
   couponCode: couponCodeSchema.optional(),
+  paymentMethod: paymentMethodSchema,
 });
 
-/** Creates the order and returns where to send the buyer to pay. */
+/** Creates the order and returns where to send the buyer to pay (Mercado Pago, or the order page for a transfer). */
 export async function startCheckout(request: z.input<typeof startSchema>): Promise<ActionResult<{ redirectUrl: string }>> {
   const user = await requireUser('/checkout');
-  if (!paymentsEnabled) return { ok: false, error: 'Los pagos todavía no están habilitados.' };
   try {
-    const { lines, shipping, couponCode } = startSchema.parse(request);
+    const { lines, shipping, couponCode, paymentMethod } = startSchema.parse(request);
+    // A transfer needs no gateway: it works even while Mercado Pago isn't configured.
+    if (paymentMethod === 'mercadopago' && !paymentsEnabled) {
+      return { ok: false, error: 'Los pagos con Mercado Pago todavía no están habilitados.' };
+    }
     const { redirectUrl } = await container.checkout.start(
       { userId: user.id, email: user.email },
       lines,
       shipping,
       couponCode,
+      paymentMethod,
     );
     return { ok: true, data: { redirectUrl } };
   } catch (err) {

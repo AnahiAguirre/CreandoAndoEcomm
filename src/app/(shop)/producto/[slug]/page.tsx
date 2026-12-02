@@ -74,15 +74,8 @@ export default async function ProductPage({ params }: Props) {
 
           <p className="mt-4 text-3xl font-bold tracking-tight">{formatPrice(product.priceCents)}</p>
 
-          {available ? (
-            !isDigital(product) && (
-              <p className="mt-1 text-sm font-medium text-verde">
-                {product.stock <= 3 ? `Últimas ${product.stock} unidades` : 'Disponible'}
-              </p>
-            )
-          ) : (
-            <p className="mt-1 text-sm font-medium text-rojo">Sin stock por el momento</p>
-          )}
+          {/* No stock count here: how many are left only comes up if someone asks for more (cart). */}
+          {!available && <p className="mt-1 text-sm font-medium text-rojo">Sin stock por el momento</p>}
 
           {!isDigital(product) && <p className="mt-1 text-sm text-tinta-medio">{FREE_SHIPPING_TEXT}</p>}
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CartChangedError, ShippingRequiredError } from '@/domain/orders/order';
-import { ConfirmPayment } from '@/domain/orders/use-cases/confirm-payment';
+import { ConfirmPayment, NotATransferError } from '@/domain/orders/use-cases/confirm-payment';
 import { ShipOrder } from '@/domain/orders/use-cases/ship-order';
 import { CreateCheckout, DigitalNotReadyError, UnknownAgencyError } from '@/domain/orders/use-cases/create-checkout';
 
@@ -393,5 +393,49 @@ describe('coupons at checkout', () => {
     await expect(t.checkout.applyCoupon(buyer, cart, 'PRIMERACOMPRA')).rejects.toThrow(/desde/);
     await paidOrder(buyer); // a first purchase without the coupon
     await expect(t.checkout.applyCoupon(buyer, big, 'PRIMERACOMPRA')).rejects.toThrow(/primera compra/);
+  });
+});
+
+describe('paying by transfer', () => {
+  let t: ReturnType<typeof setup>;
+  beforeEach(() => {
+    t = setup();
+  });
+
+  const cart = [{ productId: 'toy', quantity: 2 }]; // 2 × $18.500
+
+  it('takes 10% off the products (after the coupon, never off shipping) and skips Mercado Pago', async () => {
+    t.coupons.items.set('c1', buildCoupon({ id: 'c1', code: 'NAVIDAD10', kind: 'percent', value: 10 }));
+    const { orderId, redirectUrl } = await t.checkout.start(buyer, cart, shipping, 'NAVIDAD10', 'transferencia');
+    const order = (await t.orders.findById(orderId))!;
+    expect(redirectUrl).toBe(`/pedido/${orderId}`);
+    expect(t.gateway.checkouts).toHaveLength(0);
+    expect(order).toMatchObject({
+      paymentMethod: 'transferencia',
+      subtotalCents: 3700000,
+      discountCents: 370000, // coupon: 10% of 37.000
+      transferDiscountCents: 333000, // transfer: 10% of the 33.300 left
+    });
+    expect(order.totalCents).toBe(3700000 - 370000 - 333000 + order.shippingCents);
+  });
+
+  it('a Mercado Pago order gets no transfer discount', async () => {
+    const { orderId } = await t.checkout.start(buyer, cart, shipping);
+    expect(await t.orders.findById(orderId)).toMatchObject({ paymentMethod: 'mercadopago', transferDiscountCents: 0 });
+    expect(t.gateway.checkouts).toHaveLength(1);
+  });
+
+  it('"Marcar como pagado" pays it once: stock taken, a second click changes nothing', async () => {
+    const { orderId } = await t.checkout.start(buyer, cart, shipping, null, 'transferencia');
+    expect(t.products.items.get('toy')!.stock).toBe(5);
+    await t.confirm.markTransferPaid(orderId);
+    await t.confirm.markTransferPaid(orderId);
+    expect((await t.orders.findById(orderId))!.status).toBe('paid');
+    expect(t.products.items.get('toy')!.stock).toBe(3);
+  });
+
+  it('refuses to mark a Mercado Pago order as paid by hand', async () => {
+    const { orderId } = await t.checkout.start(buyer, cart, shipping);
+    await expect(t.confirm.markTransferPaid(orderId)).rejects.toBeInstanceOf(NotATransferError);
   });
 });

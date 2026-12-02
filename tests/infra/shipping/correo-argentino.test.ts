@@ -168,6 +168,8 @@ describe('CorreoShipmentCreator', () => {
     shippingCents: 650025,
     discountCents: 0,
     couponCode: null,
+    paymentMethod: 'mercadopago',
+    transferDiscountCents: 0,
     totalCents: 4600025,
     shipping: {
       method: 'domicilio',

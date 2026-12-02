@@ -6,6 +6,7 @@ import type { Order } from '@/domain/orders/order';
 import { CARRIER_COST_NOTE, PICKUP_LABEL, PICKUP_NOTE } from '@/domain/orders/pickup';
 import { requireUser } from '@/lib/auth-guards';
 import { container } from '@/lib/container';
+import { whatsappLink } from '@/lib/contact';
 import { formatPrice } from '@/lib/format';
 
 import { ClearCartOnPaid, PendingRefresh } from './order-effects';
@@ -31,7 +32,8 @@ export default async function OrderPage({ params, searchParams }: Props) {
   // Someone else's order is "not found", same as a made-up one: ids can't be probed.
   if (!order || order.userId !== user.id) notFound();
 
-  if (order.status === 'pending') {
+  // A transfer has no gateway to ask: it stays pending until the admin marks it paid.
+  if (order.status === 'pending' && order.paymentMethod !== 'transferencia') {
     // The webhook may be late (or unable to reach localhost): confirm it ourselves.
     // Safe to repeat: the result is the same as the webhook's, and it is idempotent.
     try {
@@ -71,6 +73,33 @@ function Status({ order }: { order: Order }) {
           </Link>
         )}
         {order.shipping && <p className="mt-4 text-sm">Preparamos tu envío y te avisamos cuando salga.</p>}
+      </div>
+    );
+  }
+
+  if (order.status === 'pending' && order.paymentMethod === 'transferencia') {
+    const shortId = order.id.slice(0, 8).toUpperCase();
+    const message = `Hola! Quiero pagar por transferencia el pedido ${shortId} por ${formatPrice(order.totalCents)}. ¿Me pasás los datos?`;
+    return (
+      <div className="rounded-3xl bg-amarillo-soft p-8">
+        {/* The order is placed: the cart's job is done, whatever happens with the transfer. */}
+        <ClearCartOnPaid />
+        <h1 className="text-3xl font-bold">¡Tu pedido está hecho!</h1>
+        <p className="mt-2">
+          Para pagarlo por transferencia, escribinos por WhatsApp: te pasamos los datos de la cuenta. El total a transferir
+          es <strong>{formatPrice(order.totalCents)}</strong> (pedido {shortId}).
+        </p>
+        <p className="mt-2 text-sm text-tinta-medio">
+          Cuando recibamos la transferencia te confirmamos el pedido y lo preparamos.
+        </p>
+        <a
+          href={whatsappLink(message)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-6 inline-flex h-11 items-center rounded-full bg-[#25d366] px-6 font-semibold text-white hover:text-white"
+        >
+          Escribir por WhatsApp
+        </a>
       </div>
     );
   }
@@ -118,6 +147,12 @@ function Detail({ order }: { order: Order }) {
           <li className="flex justify-between gap-4 text-verde">
             <span>Cupón {order.couponCode}</span>
             <span>− {formatPrice(order.discountCents)}</span>
+          </li>
+        )}
+        {order.transferDiscountCents > 0 && (
+          <li className="flex justify-between gap-4 text-verde">
+            <span>Descuento por transferencia</span>
+            <span>− {formatPrice(order.transferDiscountCents)}</span>
           </li>
         )}
         {order.shippingCents > 0 && (
