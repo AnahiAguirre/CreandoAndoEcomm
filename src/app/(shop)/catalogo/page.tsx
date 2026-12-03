@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
+import { CATEGORY_SLUGS } from '@/components/nav-links';
 import { Reveal } from '@/components/reveal';
 import { ProductCard } from '@/components/product-card';
 import { coverImage, isDigital } from '@/domain/catalog/product';
 import { container } from '@/lib/container';
+import { PRINTABLES_VISIBLE } from '@/lib/features';
 
 export const metadata: Metadata = { title: 'Catálogo' };
 export const dynamic = 'force-dynamic';
@@ -21,7 +23,11 @@ export default async function CatalogPage({ searchParams }: Props) {
   const { categoria, tipo } = await searchParams;
   const toysOnly = tipo === 'juguetes';
   if (tipo && !toysOnly) notFound();
-  const categories = await container.catalog.storefrontCategories.execute();
+  // Printables are paused (see lib/features): no chip for them, and an old link lands on the whole catalog.
+  if (!PRINTABLES_VISIBLE && categoria === CATEGORY_SLUGS.imprimibles) redirect('/catalogo');
+  const categories = (await container.catalog.storefrontCategories.execute()).filter(
+    (c) => PRINTABLES_VISIBLE || c.slug !== CATEGORY_SLUGS.imprimibles,
+  );
   const selected = categoria ? categories.find((c) => c.slug === categoria) : undefined;
   if (categoria && !selected) notFound();
 
