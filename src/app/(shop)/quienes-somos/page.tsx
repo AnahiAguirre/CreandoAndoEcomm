@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { CATALOG_LINKS } from '@/components/nav-links';
+import { PRINTABLES_VISIBLE } from '@/lib/features';
 
 export const metadata: Metadata = { title: 'Quiénes somos' };
 
@@ -12,7 +13,12 @@ const STORY = [
   'Somos profesionales de la salud. En nuestro trabajo con peques y familias vemos todos los días cuánto lugar ocupan las pantallas, y lo difícil que es encontrar alternativas que entusiasmen.',
   'Sabemos que el juego es mucho más que entretenimiento: es la forma en que los peques aprenden. Mientras arman, encastran, pintan o inventan, ejercitan la motricidad, la atención, el lenguaje y la manera de vincularse con otros.',
   'Por eso creamos CreandoAndo. No fabricamos los juguetes: los elegimos uno por uno, con la mirada de nuestra profesión, para que además de divertir estimulen el desarrollo. Y para que en casa sea más fácil decirle que sí al juego.',
-  'También preparamos imprimibles: láminas y cuadernos para colorear en PDF, que se descargan al instante y se imprimen en casa todas las veces que quieran. Una propuesta simple para una tarde de lluvia, un viaje o una sala de espera.',
+  // Printables are paused (see lib/features): their paragraph waits with them.
+  ...(PRINTABLES_VISIBLE
+    ? [
+        'También preparamos imprimibles: láminas y cuadernos para colorear en PDF, que se descargan al instante y se imprimen en casa todas las veces que quieran. Una propuesta simple para una tarde de lluvia, un viaje o una sala de espera.',
+      ]
+    : []),
 ];
 
 /** What playing with what we choose works on. Each one is a reason it was picked. */
@@ -78,7 +84,7 @@ export default function AboutPage() {
 
       <section className="flex flex-col items-center gap-5 bg-tinta px-4 py-16 text-center text-white md:py-20">
         <h2 className="font-display text-3xl font-extrabold md:text-4xl">¿Lo querés en tu casa?</h2>
-        <p className="max-w-md text-tinta-muted">Juguetes y láminas elegidos por profesionales. Retiro gratis o envío a todo el país.</p>
+        <p className="max-w-md text-tinta-muted">{PRINTABLES_VISIBLE ? 'Juguetes y láminas' : 'Juguetes y libros'} elegidos por profesionales. Retiro gratis o envío a todo el país.</p>
         <Link
           href={CATALOG_LINKS.todo}
           className="inline-flex items-center rounded-full bg-azul px-[26px] py-[13px] font-medium text-white transition-colors duration-300 ease-suave hover:bg-azul-dark hover:text-white"
