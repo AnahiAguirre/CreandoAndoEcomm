@@ -12,7 +12,16 @@ import * as schema from './schema';
 // transaction-mode pooling. Migrations use the direct connection instead
 // (see drizzle.config.ts).
 function createClient() {
-  const sql = postgres(env.DATABASE_URL, { prepare: false });
+  const sql = postgres(env.DATABASE_URL, {
+    prepare: false,
+    // The pooler drops connections that sit idle; reusing one of those hangs the
+    // request until the socket gives up, minutes later (the whole shop froze that
+    // way). So: close idle ones first, renew every one now and then, and give up
+    // fast on a connection that doesn't open.
+    idle_timeout: 20, // seconds
+    max_lifetime: 60 * 5, // seconds
+    connect_timeout: 10, // seconds
+  });
   return drizzle(sql, { schema });
 }
 

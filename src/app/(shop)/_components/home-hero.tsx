@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BuyNowButton } from '@/components/cart/buy-now-button';
 import { TrainTrack } from '@/components/train-track';
 import type { CartProductPublic } from '@/components/cart/types';
+import type { PromoCoupon } from '@/domain/coupons/promo';
 import { formatPrice } from '@/lib/format';
 
 
@@ -17,6 +18,70 @@ export interface HeroSlide {
   desc: string;
   /** Its photo, or the home's own drawing for it. */
   img: string;
+  /** A short tag over the name, e.g. "Especial Navidad": the seasonal hook. */
+  badge?: string;
+}
+
+/** A slide that sells an offer instead of a toy: the season's coupons, drawn as tickets. */
+export interface PromoSlide {
+  badge: string;
+  title: string;
+  desc: string;
+  coupons: PromoCoupon[];
+  cta: { label: string; href: string };
+}
+
+export type HeroItem = ({ kind: 'product' } & HeroSlide) | ({ kind: 'promo' } & PromoSlide);
+
+const keyOf = (s: HeroItem) => (s.kind === 'product' ? s.product.id : 'promo');
+const nameOf = (s: HeroItem) => (s.kind === 'product' ? s.product.name : s.title);
+
+/** The seasonal tag: ink and gold like the promo band, so it reads as an offer, not as a category. */
+function SlideBadge({ text }: { text: string }) {
+  return (
+    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-tinta-soft px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-fondo">
+      <span aria-hidden="true" className="text-rojo-vivo">
+        ✦
+      </span>
+      {text}
+    </span>
+  );
+}
+
+/** One coupon as a ticket: the discount big, its small print under it, and the code on the stub. */
+function CouponTicket({ coupon }: { coupon: PromoCoupon }) {
+  return (
+    <div className="flex w-full items-stretch overflow-hidden rounded-2xl bg-white text-left text-tinta shadow-[0_18px_40px_-24px_rgb(26_23_20/0.6)]">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-5 py-4">
+        <span className="font-display text-[28px] font-extrabold leading-none text-rojo md:text-[34px]">{coupon.headline}</span>
+        {coupon.note && <span className="text-xs leading-snug text-tinta-soft md:text-[13px]">{coupon.note}</span>}
+      </div>
+      <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 border-l-2 border-dashed border-rojo/60 px-4 md:px-5">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-tinta-soft">Cupón</span>
+        <span className="font-mono text-[15px] font-bold tracking-wide md:text-lg">{coupon.code}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The promo's picture: the coupon tickets on an ink card, red as the accent (like the lights). */
+function PromoVisual({ promo, large }: { promo: PromoSlide; large?: boolean }) {
+  return (
+    <div className={`relative flex h-full w-full flex-col justify-center gap-3 bg-tinta-soft ${large ? 'gap-4 p-[9%]' : 'p-4'}`}>
+      <p className={`text-center font-display font-extrabold uppercase tracking-[0.14em] text-fondo ${large ? 'text-lg' : 'text-[13px]'}`}>
+        <span aria-hidden="true" className="text-rojo-vivo">
+          ✦{' '}
+        </span>
+        Tus cupones
+        <span aria-hidden="true" className="text-rojo-vivo">
+          {' '}✦
+        </span>
+      </p>
+      {promo.coupons.map((c) => (
+        <CouponTicket key={c.code} coupon={c} />
+      ))}
+    </div>
+  );
 }
 
 // Each slide's soft shape and dot take the next pair of colors, like the original design.
@@ -107,11 +172,12 @@ function Controls({ count, slide, onPrev, onNext, onPick }: ControlsProps) {
 /**
  * Hero carousel: the toys of the catalog take turns over a soft shape that
  * morphs and picks up each one's color, with its name, price and "Comprar
- * ahora" beside it. Autoplays from the moment the page opens (it does not wait
- * for the mouse to move away: the cursor usually rests on it), and also advances
- * with the arrows, a progress bar or a swipe. With a single toy it simply stays.
+ * ahora" beside it. In season a promo slide (the coupons) can open it. Autoplays
+ * from the moment the page opens (it does not wait for the mouse to move away:
+ * the cursor usually rests on it), and also advances with the arrows, a progress
+ * bar or a swipe. With a single slide it simply stays.
  */
-export function HomeHero({ slides }: { slides: HeroSlide[] }) {
+export function HomeHero({ slides }: { slides: HeroItem[] }) {
   const [slide, setSlide] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -166,7 +232,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
       {/* Mobile: a simple stacked carousel — same state, no blob or Ken Burns.
           The buttons are the call to action, so they land on the first screen. */}
       <div className="flex flex-col items-center gap-3 px-4 pb-8 pt-4 text-center md:hidden">
-        {/* A horizontal swipe on the photo changes toy, as do the arrows below. */}
+        {/* A horizontal swipe on the picture changes slide, as do the arrows below. */}
         <div
           className="relative h-[clamp(140px,28svh,300px)] w-full max-w-md touch-pan-y overflow-hidden rounded-2xl bg-white"
           onTouchStart={(e) => {
@@ -179,22 +245,35 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
             if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
           }}
         >
-          <Image src={cur.img} alt={cur.product.name} fill sizes="28rem" className="object-contain" priority />
+          {cur.kind === 'promo' ? (
+            <PromoVisual promo={cur} />
+          ) : (
+            <Image src={cur.img} alt={cur.product.name} fill sizes="28rem" className="object-contain" priority />
+          )}
         </div>
+        {cur.badge && <SlideBadge text={cur.badge} />}
         <h1 className="max-w-full text-balance font-display text-[28px] font-extrabold leading-[1.12] [overflow-wrap:break-word]">
-          {cur.product.name}
+          {nameOf(cur)}
         </h1>
         <p className="line-clamp-2 max-w-sm text-[15px] text-tinta-calida">{cur.desc}</p>
-        <span className="text-sm text-tinta-soft">
-          Precio <span className="font-display ml-1.5 text-lg font-extrabold text-tinta">{formatPrice(cur.product.priceCents)}</span>
-        </span>
-        <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2">
-          <BuyNowButton product={cur.product} className={`${buyNow} h-12 min-w-[190px] flex-[1.4] px-4 text-[15px]`} />
-          <Link href={`/producto/${cur.product.slug}`} className={`${detail} h-12 min-w-[120px] flex-1 px-4 text-[15px]`}>
-            Ver detalle <span aria-hidden="true">&nbsp;›</span>
+        {cur.kind === 'promo' ? (
+          <Link href={cur.cta.href} className={`${buyNow} h-12 w-full max-w-md px-4 text-[15px] hover:text-white`}>
+            {cur.cta.label} <span aria-hidden="true">&nbsp;›</span>
           </Link>
-        </div>
-        {/* The arrows flank the progress bars; a swipe on the photo still works too. */}
+        ) : (
+          <>
+            <span className="text-sm text-tinta-soft">
+              Precio <span className="font-display ml-1.5 text-lg font-extrabold text-tinta">{formatPrice(cur.product.priceCents)}</span>
+            </span>
+            <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2">
+              <BuyNowButton product={cur.product} className={`${buyNow} h-12 min-w-[190px] flex-[1.4] px-4 text-[15px]`} />
+              <Link href={`/producto/${cur.product.slug}`} className={`${detail} h-12 min-w-[120px] flex-1 px-4 text-[15px]`}>
+                Ver detalle <span aria-hidden="true">&nbsp;›</span>
+              </Link>
+            </div>
+          </>
+        )}
+        {/* The arrows flank the progress bars; a swipe on the picture still works too. */}
         {rotates && (
           <div className="flex items-center gap-2">
             <ArrowButton side="prev" onClick={() => go(-1)} />
@@ -204,7 +283,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
         )}
       </div>
 
-      {/* Desktop: copy and controls on the left, the toy on its color shape on the right. */}
+      {/* Desktop: copy and controls on the left, the toy (or the promo) on its color shape on the right. */}
       <div className="mx-auto hidden h-full max-w-[75rem] grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-center gap-16 px-4 pb-6 md:grid lg:px-8">
         <div className="min-w-0">
           <div className="relative h-[400px]">
@@ -213,7 +292,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
               const prev = i === (slide - dir + count) % count;
               return (
                 <div
-                  key={s.product.id}
+                  key={keyOf(s)}
                   aria-hidden={!on}
                   className="absolute inset-0 flex flex-col justify-center gap-5 transition-[opacity,transform,visibility] duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"
                   style={{
@@ -222,22 +301,33 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
                     transform: on ? 'translateY(0)' : prev ? 'translateY(-28px)' : 'translateY(28px)',
                   }}
                 >
+                  {s.badge && <SlideBadge text={s.badge} />}
                   <h1 className="line-clamp-3 text-balance font-display text-[44px] font-extrabold leading-[1.04] tracking-[-0.02em] [overflow-wrap:break-word] xl:text-[56px]">
-                    {s.product.name}
+                    {nameOf(s)}
                   </h1>
-                  <p className="line-clamp-2 max-w-[44ch] text-lg leading-[1.55] text-tinta-calida">{s.desc}</p>
-                  <span className="text-[15px] text-tinta-soft">
-                    Precio{' '}
-                    <span className="font-display ml-1.5 text-[28px] font-extrabold text-tinta">
-                      {formatPrice(s.product.priceCents)}
-                    </span>
-                  </span>
-                  <div className="flex items-center gap-3.5">
-                    <BuyNowButton product={s.product} className={`${buyNow} h-[52px] px-[26px]`} />
-                    <Link href={`/producto/${s.product.slug}`} className={`${detail} h-[52px] px-[22px]`}>
-                      Ver detalle <span aria-hidden="true">›</span>
-                    </Link>
-                  </div>
+                  <p className="line-clamp-3 max-w-[44ch] text-lg leading-[1.55] text-tinta-calida">{s.desc}</p>
+                  {s.kind === 'promo' ? (
+                    <div className="flex items-center gap-3.5">
+                      <Link href={s.cta.href} className={`${buyNow} h-[52px] px-[26px] hover:text-white`}>
+                        {s.cta.label} <span aria-hidden="true">›</span>
+                      </Link>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-[15px] text-tinta-soft">
+                        Precio{' '}
+                        <span className="font-display ml-1.5 text-[28px] font-extrabold text-tinta">
+                          {formatPrice(s.product.priceCents)}
+                        </span>
+                      </span>
+                      <div className="flex items-center gap-3.5">
+                        <BuyNowButton product={s.product} className={`${buyNow} h-[52px] px-[26px]`} />
+                        <Link href={`/producto/${s.product.slug}`} className={`${detail} h-[52px] px-[22px]`}>
+                          Ver detalle <span aria-hidden="true">›</span>
+                        </Link>
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -264,7 +354,7 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
             const side = prev ? -dir : dir;
             return (
               <div
-                key={s.product.id}
+                key={keyOf(s)}
                 aria-hidden={!on}
                 className="absolute inset-[11%] overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_60px_-30px_rgb(26_23_20/0.45)] transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(.2,.8,.2,1)]"
                 style={{
@@ -272,15 +362,19 @@ export function HomeHero({ slides }: { slides: HeroSlide[] }) {
                   transform: on ? 'translateX(0) rotate(0deg) scale(1)' : `translateX(${side * 140}px) rotate(${side * 4}deg) scale(.9)`,
                 }}
               >
-                <Image
-                  src={s.img}
-                  alt={s.product.name}
-                  fill
-                  sizes="(min-width: 1200px) 520px, 45vw"
-                  className="object-contain p-6"
-                  style={{ animation: on ? 'ken-burns 3.6s cubic-bezier(.28,.11,.32,1) both' : 'none', transform: 'scale(1.04)' }}
-                  priority={i === 0}
-                />
+                {s.kind === 'promo' ? (
+                  <PromoVisual promo={s} large />
+                ) : (
+                  <Image
+                    src={s.img}
+                    alt={s.product.name}
+                    fill
+                    sizes="(min-width: 1200px) 520px, 45vw"
+                    className="object-contain p-6"
+                    style={{ animation: on ? 'ken-burns 3.6s cubic-bezier(.28,.11,.32,1) both' : 'none', transform: 'scale(1.04)' }}
+                    priority={i === 0}
+                  />
+                )}
               </div>
             );
           })}

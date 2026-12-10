@@ -358,6 +358,88 @@ body {
   }
 }
 
+/* La franja de promo: los cupones pasan despacio, en una cinta sin cortes (4 vueltas iguales;
+   se corre la mitad y vuelve a empezar). Se frena al pasar el mouse. */
+@keyframes promo-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.promo-marquee {
+  animation: promo-marquee 40s linear infinite;
+}
+
+a:hover > .promo-marquee {
+  animation-play-state: paused;
+}
+
+/* Purpurina dorada, muy suave, sobre la franja: dos capas de puntitos en grillas
+   distintas (no se ve el patrón) que titilan despacio, cada una a su ritmo. */
+.promo-glitter {
+  position: relative;
+  isolation: isolate;
+  /* A soft ink halo around the letters keeps the glitter in the background: it shows in the
+     band's empty space, never between the strokes of the text. */
+  text-shadow:
+    0 0 3px rgb(111 104 98 / 0.95),
+    0 0 8px rgb(111 104 98 / 0.9);
+}
+
+.promo-glitter::before,
+.promo-glitter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  animation: glitter-twinkle 3.2s ease-in-out infinite alternate;
+}
+
+.promo-glitter::before {
+  background-image:
+    radial-gradient(circle, rgb(247 200 30 / 0.9) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle, rgb(246 190 0 / 0.7) 0 0.6px, transparent 1.2px);
+  background-size: 37px 19px, 61px 27px;
+  background-position: 0 0, 23px 9px;
+}
+
+.promo-glitter::after {
+  background-image:
+    radial-gradient(circle, rgb(253 243 220 / 0.8) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle, rgb(247 200 30 / 0.8) 0 0.7px, transparent 1.3px);
+  background-size: 53px 23px, 29px 31px;
+  background-position: 11px 13px, 7px 3px;
+  animation-delay: -1.6s;
+  animation-duration: 4.1s;
+}
+
+@keyframes glitter-twinkle {
+  from {
+    opacity: 0.08;
+  }
+  to {
+    opacity: 0.32;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo-glitter::before,
+  .promo-glitter::after {
+    animation: none !important;
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo-marquee {
+    animation: none !important;
+  }
+}
+
 /* Navidad: las lamparitas de la guirnalda del encabezado brillan y se apagan despacio. */
 @keyframes xmas-glow {
   0%,

@@ -9,6 +9,8 @@ export const CATEGORY_SLUGS = {
   pistas: 'pistas-de-madera',
   imprimibles: 'imprimibles',
   libros: 'libros',
+  /** Opens the home's carousel during the Christmas season (see lib/season). */
+  especialNavidad: 'especial-navidad',
 } as const;
 
 /** Where each category's products live. */
@@ -20,7 +22,11 @@ export const CATALOG_LINKS = {
   pistas: `/catalogo?categoria=${CATEGORY_SLUGS.pistas}`,
   imprimibles: `/catalogo?categoria=${CATEGORY_SLUGS.imprimibles}`,
   libros: `/catalogo?categoria=${CATEGORY_SLUGS.libros}`,
+  especialNavidad: `/catalogo?categoria=${CATEGORY_SLUGS.especialNavidad}`,
 } as const;
+
+/** Leads the menu during the Christmas season (see lib/season), drawn as the offer it is. */
+export const SEASONAL_NAV_LINK: NavLink = { href: CATALOG_LINKS.especialNavidad, label: 'Especial Navidad' };
 
 export interface NavLink {
   href: string;

@@ -20,11 +20,17 @@ export function heroProduct(products: Product[]): Product | undefined {
   return homeShowcase(products, products.length).find((p) => isInStock(p));
 }
 
-/** The toys the home's carousel rotates: physical, in stock, featured first. */
-export function heroToys(products: Product[], limit = 6): Product[] {
-  return homeShowcase(products, products.length)
-    .filter((p) => !isDigital(p) && isInStock(p))
-    .slice(0, limit);
+/**
+ * The toys the home's carousel rotates: physical, in stock, featured first.
+ * With `firstCategoryId` (a seasonal category, e.g. "Especial Navidad"), every toy of
+ * that category opens the carousel, and then the usual `limit` toys follow.
+ */
+export function heroToys(products: Product[], limit = 6, firstCategoryId?: string): Product[] {
+  const toys = homeShowcase(products, products.length).filter((p) => !isDigital(p) && isInStock(p));
+  if (!firstCategoryId) return toys.slice(0, limit);
+  const special = toys.filter((p) => p.categoryId === firstCategoryId);
+  const usual = toys.filter((p) => p.categoryId !== firstCategoryId).slice(0, limit);
+  return [...special, ...usual];
 }
 
 /** "desde $X" for toys or printables: the cheapest of that kind that can be bought, or `null`. */

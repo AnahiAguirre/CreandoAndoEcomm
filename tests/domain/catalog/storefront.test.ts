@@ -40,6 +40,16 @@ describe('heroToys', () => {
     const track = buildProduct({ id: 'track', kind: 'physical', stock: 1, featured: true, createdAt: day(1) });
     expect(heroToys([pdf, soldOut, car, track]).map((p) => p.id)).toEqual(['track', 'car']);
   });
+
+  it('puts a seasonal category first, then the usual toys up to the limit', () => {
+    const car = buildProduct({ id: 'car', kind: 'physical', stock: 2, createdAt: day(7) });
+    const track = buildProduct({ id: 'track', kind: 'physical', stock: 1, featured: true, createdAt: day(1) });
+    const xmas = buildProduct({ id: 'xmas', kind: 'physical', stock: 1, categoryId: 'navidad', createdAt: day(2) });
+    // The usual part keeps its own limit: the seasonal toys come on top of it.
+    expect(heroToys([car, track, xmas], 1, 'navidad').map((p) => p.id)).toEqual(['xmas', 'track']);
+    // Without the category it behaves as before.
+    expect(heroToys([car, track, xmas]).map((p) => p.id)).toEqual(['track', 'car', 'xmas']);
+  });
 });
 
 describe('fromPriceOfKind', () => {
